@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Shipments - Stackly Logistics</title>
+    <meta name="description" content="Track your active shipments, delivery status, and manage your logistics account with Stackly.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="index.css">
+    <style>
+        .toast-msg {
+            position: fixed;
+            bottom: 32px;
+            right: 32px;
+            padding: 16px 24px;
+            border-radius: 16px;
+            backdrop-filter: blur(20px);
+            z-index: 1000;
+            display: none;
+            align-items: center;
+            gap: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            animation: float 6s ease-in-out infinite;
+        }
+
+        .mobile-hamburger { display: none; background: none; border: none; color: white; cursor: pointer; margin-right: 16px; }
+        .mobile-close-btn { display: none; position: absolute; top: 16px; right: 16px; background: none; border: none; color: white; cursor: pointer; padding: 8px; border-radius: 50%; background: rgba(255,255,255,0.05); }
+        
+        @media (max-width: 1024px) {
+            .mobile-hamburger { display: block; }
+            .mobile-close-btn { display: block; }
+            .sidebar { z-index: 1001; }
+        }
+    </style>
+</head>
+<body>
+    <script>
+        if (localStorage.getItem('stackly_logged_in') !== 'true' || localStorage.getItem('stackly_role') !== 'user') {
+            window.location.replace('login.html');
+        }
+    </script>
+
+    <div id="loadingScreen" class="loading-screen">
+        <div style="display:flex;align-items:center;margin-bottom:24px">
+            <img src="stacklylogo.webp" alt="Stackly Logo" style="height:160px;width:auto;object-fit:contain">
+        </div>
+        <div class="loading-bar">
+            <div class="loading-progress" id="loadingProgress"></div>
+        </div>
+    </div>
+
+    <div class="dashboard-page">
+        <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+        <aside class="sidebar" id="sidebar">
+            <button class="mobile-close-btn" onclick="toggleSidebar()">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
+            <div>
+                <a href="index.html" class="sidebar-brand" style="display:flex;align-items:center;justify-content:flex-start;height:64px;padding-bottom:24px;border-bottom:1px solid rgba(255,255,255,0.05);margin-bottom:16px;text-decoration:none;box-sizing:content-box;">
+                    <img src="stacklylogo.webp" alt="Stackly Logo" style="height:64px;width:auto;object-fit:contain">
+                </a>
+                <div class="sidebar-item active" id="side-overview" onclick="showDashboardSection('overview')">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="14" width="7" height="7"></rect>
+                        <rect x="3" y="14" width="7" height="7"></rect>
+                    </svg>
+                    Dashboard
+                </div>
+                <div class="sidebar-item" id="side-tracking" onclick="showDashboardSection('tracking')">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                        <circle cx="12" cy="10" r="3"></circle>
+                    </svg>
+                    Tracking
+                </div>
+                <div class="sidebar-item" id="side-history" onclick="showDashboardSection('history')">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg>
+                    Delivery History
+                </div>
+                <div class="sidebar-item" id="side-profile" onclick="showDashboardSection('profile')">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="12" cy="7" r="4"></circle>
+                    </svg>
+                    My Profile
+                </div>
+            </div>
+            <div class="sidebar-footer">
+                <a href="#" onclick="logout()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                        <polyline points="16 17 21 12 16 7"></polyline>
+                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>Logout</a>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <nav class="dashboard-navbar" style="display:flex; justify-content:space-between; align-items:center; height:64px; padding-bottom: 24px; border-bottom: 1px solid rgba(255,255,255,0.05); margin-bottom: 40px; box-sizing: content-box;">
+                <div style="display:flex; align-items:center;">
+                    <button class="mobile-hamburger" onclick="toggleSidebar()">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="3" y1="12" x2="21" y2="12"></line>
+                            <line x1="3" y1="6" x2="21" y2="6"></line>
+                            <line x1="3" y1="18" x2="21" y2="18"></line>
+                        </svg>
+                    </button>
+
+                </div>
+                <div class="nav-profile" style="display:flex; align-items:center;">
+                    <div style="display:flex; align-items:center; gap: 8px;">
+                        <span style="width:32px; height:32px; border-radius:50%; background:var(--neon); display:flex; align-items:center; justify-content:center; font-weight:700; color:#0b1f3a; font-size:14px;">U</span>
+                        <p id="navUsername" style="font-weight:600; font-size:14px; margin:0;">User</p>
+                    </div>
+                </div>
+            </nav>
+
+            <!-- My Shipments Section -->
+            <div id="dashboard-section-overview">
+                <div class="dashboard-header">
+                    <h1>Dashboard</h1>
+                    <p>Track and manage all your active and completed deliveries.</p>
+                </div>
+                
+                <!-- Alert Box -->
+                <div style="background:rgba(0,200,200,0.1);border:2px solid rgba(0,200,200,0.4);border-radius:12px;padding:20px;margin-bottom:32px;display:flex;gap:16px;align-items:center">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:24px;height:24px;color:rgba(0,200,200,0.8);flex-shrink:0">
+                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                        <circle cx="12" cy="10" r="3"></circle>
+                    </svg>
+                    <div>
+                        <p style="font-weight:600;margin:0;color:white">Active Tracking</p>
+                        <p style="margin:4px 0 0 0;color:rgba(255,255,255,0.7);font-size:14px" id="shipmentAlertText">You have 2 shipments in transit. Track their live location anytime.</p>
+                    </div>
+                </div>
+
+                <!-- Two Column Stats -->
+                <div class="dashboard-grid-2" style="margin-bottom:32px">
+                    <!-- Left: Your Shipments -->
+                    <div style="background:rgba(0,200,200,0.08);border:1px solid rgba(0,200,200,0.2);border-radius:12px;padding:24px">
+                        <h3 style="font-size:16px;font-weight:600;margin:0 0 16px 0;color:white">Your Shipments</h3>
+                        <div style="display:flex;flex-direction:column;gap:12px">
+                            <div style="display:flex;justify-content:space-between;align-items:center">
+                                <span style="color:rgba(255,255,255,0.7);font-size:14px">Total Shipments</span>
+                                <span style="font-size:24px;font-weight:700;color:white" id="stat-total">0</span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between;align-items:center">
+                                <span style="color:rgba(255,255,255,0.7);font-size:14px">In Transit</span>
+                                <span style="font-size:24px;font-weight:700;color:#00C8C8" id="stat-transit">0</span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between;align-items:center">
+                                <span style="color:rgba(255,255,255,0.7);font-size:14px">Delivered</span>
+                                <span style="font-size:24px;font-weight:700;color:#4ADE80" id="stat-delivered">0</span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between;align-items:center">
+                                <span style="color:rgba(255,255,255,0.7);font-size:14px">Pending</span>
+                                <span style="font-size:24px;font-weight:700;color:#FBBF24" id="stat-pending">0</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Tracking Info -->
+                    <div style="background:rgba(0,200,200,0.08);border:1px solid rgba(0,200,200,0.2);border-radius:12px;padding:24px">
+                        <h3 style="font-size:16px;font-weight:600;margin:0 0 16px 0;color:white">Quick Info</h3>
+                        <div style="display:flex;flex-direction:column;gap:12px">
+                            <div style="display:flex;justify-content:space-between;align-items:center">
+                                <span style="color:rgba(255,255,255,0.7);font-size:14px">Account Status</span>
+                                <span style="font-size:14px;font-weight:600;color:#4ADE80;background:rgba(74,222,128,0.1);padding:4px 12px;border-radius:6px">Active</span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between;align-items:center">
+                                <span style="color:rgba(255,255,255,0.7);font-size:14px">Avg Delivery</span>
+                                <span style="font-size:24px;font-weight:700;color:white">2.3h</span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between;align-items:center">
+                                <span style="color:rgba(255,255,255,0.7);font-size:14px">Success Rate</span>
+                                <span style="font-size:24px;font-weight:700;color:#00C8C8">98%</span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between;align-items:center">
+                                <span style="color:rgba(255,255,255,0.7);font-size:14px">Member Since</span>
+                                <span style="font-size:14px;font-weight:600;color:rgba(255,255,255,0.7)">Jan 2025</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <div class="table-header">
+                        <h3>Your Active Deliveries</h3>
+                        <div class="table-search" style="width:300px">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                            </svg>
+                            <input type="text" id="shipmentSearch" placeholder="Search your shipments..." onkeyup="filterShipments()">
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Tracking ID</th>
+                                    <th>Recipient</th>
+                                    <th>Destination</th>
+                                    <th>Status</th>
+                                    <th>ETA Date</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                        </table>
+                        <div style="max-height: 400px; overflow-y: auto;">
+                            <table style="margin-top: 0; border-top: none;">
+                                <tbody id="shipmentsTableBody">
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tracking Section -->
+            <div id="dashboard-section-tracking" style="display:none">
+                <div class="dashboard-header">
+                    <h1>Real-Time Tracking</h1>
+                    <p>Select a shipment to view detailed tracking information and live updates.</p>
+                </div>
+                
+                <div class="dashboard-grid-2" style="margin-bottom:32px">
+                    <!-- Tracking Status -->
+                    <div style="background:rgba(0,200,200,0.08);border:1px solid rgba(0,200,200,0.2);border-radius:12px;padding:24px">
+                        <h3 style="font-size:16px;font-weight:600;margin:0 0 16px 0;color:white">Tracking Status</h3>
+                        <div style="display:flex;flex-direction:column;gap:12px">
+                            <div style="display:flex;justify-content:space-between;align-items:center">
+                                <span style="color:rgba(255,255,255,0.7);font-size:14px">Current Location</span>
+                                <span style="font-size:14px;font-weight:600;color:white">Warehouse Hub</span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between;align-items:center">
+                                <span style="color:rgba(255,255,255,0.7);font-size:14px">Est. Delivery</span>
+                                <span style="font-size:14px;font-weight:600;color:#00C8C8">Today 5:30 PM</span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between;align-items:center">
+                                <span style="color:rgba(255,255,255,0.7);font-size:14px">Distance Left</span>
+                                <span style="font-size:14px;font-weight:600;color:white">12.5 km</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Map Placeholder -->
+                    <div style="background:rgba(0,200,200,0.08);border:1px solid rgba(0,200,200,0.2);border-radius:12px;padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:200px">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:48px;height:48px;color:rgba(0,200,200,0.5);margin-bottom:12px">
+                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                            <circle cx="12" cy="10" r="3"></circle>
+                        </svg>
+                        <p style="color:rgba(255,255,255,0.5);font-size:14px;margin:0;text-align:center">Live map integration available</p>
+                    </div>
+                </div>
+
+                <div style="background:rgba(0,200,200,0.08);border:1px solid rgba(0,200,200,0.2);border-radius:12px;padding:24px">
+                    <h3 style="font-size:16px;font-weight:600;margin:0 0 24px 0;color:white;padding-bottom:16px;border-bottom:1px solid rgba(255,255,255,0.1)">Delivery Timeline</h3>
+                    <div style="display:flex;flex-direction:column;gap:16px">
+                        <div style="display:flex;gap:16px">
+                            <div style="width:40px;height:40px;background:#4ADE80;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" width="20" height="20"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                            </div>
+                            <div>
+                                <p style="font-weight:600;margin:0;color:white;font-size:14px">Shipment Picked Up</p>
+                                <p style="margin:4px 0 0 0;color:rgba(255,255,255,0.5);font-size:12px">10:30 AM - Today</p>
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:16px">
+                            <div style="width:40px;height:40px;background:#00C8C8;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" width="20" height="20"><circle cx="12" cy="12" r="1"></circle></svg>
+                            </div>
+                            <div>
+                                <p style="font-weight:600;margin:0;color:white;font-size:14px">In Transit</p>
+                                <p style="margin:4px 0 0 0;color:rgba(255,255,255,0.5);font-size:12px">Current status</p>
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:16px">
+                            <div style="width:40px;height:40px;background:rgba(255,255,255,0.1);border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="2" width="20" height="20"><circle cx="12" cy="12" r="1"></circle></svg>
+                            </div>
+                            <div>
+                                <p style="font-weight:600;margin:0;color:rgba(255,255,255,0.5);font-size:14px">Arriving soon</p>
+                                <p style="margin:4px 0 0 0;color:rgba(255,255,255,0.3);font-size:12px">Expected 5:30 PM</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Delivery History Section -->
+            <div id="dashboard-section-history" style="display:none">
+                <div class="dashboard-header">
+                    <h1>Delivery History</h1>
+                    <p>View all your past deliveries and completed shipments.</p>
+                </div>
+                
+                <!-- Summary Cards -->
+                <div class="dashboard-grid-2" style="margin-bottom:32px">
+                    <div style="background:rgba(0,200,200,0.08);border:1px solid rgba(0,200,200,0.2);border-radius:12px;padding:24px">
+                        <h3 style="font-size:16px;font-weight:600;margin:0 0 16px 0;color:white">History Stats</h3>
+                        <div style="display:flex;flex-direction:column;gap:12px">
+                            <div style="display:flex;justify-content:space-between;align-items:center">
+                                <span style="color:rgba(255,255,255,0.7);font-size:14px">Total Completed</span>
+                                <span style="font-size:24px;font-weight:700;color:white" id="historyCount">0</span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between;align-items:center">
+                                <span style="color:rgba(255,255,255,0.7);font-size:14px">This Month</span>
+                                <span style="font-size:24px;font-weight:700;color:#00C8C8">0</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="background:rgba(0,200,200,0.08);border:1px solid rgba(0,200,200,0.2);border-radius:12px;padding:24px">
+                        <h3 style="font-size:16px;font-weight:600;margin:0 0 16px 0;color:white">Performance</h3>
+                        <div style="display:flex;flex-direction:column;gap:12px">
+                            <div style="display:flex;justify-content:space-between;align-items:center">
+                                <span style="color:rgba(255,255,255,0.7);font-size:14px">On-Time Rate</span>
+                                <span style="font-size:24px;font-weight:700;color:#4ADE80">95%</span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between;align-items:center">
+                                <span style="color:rgba(255,255,255,0.7);font-size:14px">Avg Duration</span>
+                                <span style="font-size:24px;font-weight:700;color:white">2.1h</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="table-container">
+                    <div class="table-header">
+                        <h3>Completed Deliveries</h3>
+                        <div class="table-search" style="width:300px">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                            </svg>
+                            <input type="text" id="historySearch" placeholder="Search history..." onkeyup="filterHistory()">
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Tracking ID</th>
+                                    <th>Recipient</th>
+                                    <th>Destination</th>
+                                    <th>Delivered Date</th>
+                                    <th>Details</th>
+                                </tr>
+                            </thead>
+                        </table>
+                        <div style="max-height: 400px; overflow-y: auto;">
+                            <table style="margin-top: 0; border-top: none;">
+                                <tbody id="historyTableBody">
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Profile Section -->
+            <div id="dashboard-section-profile" style="display:none">
+                <div class="dashboard-header">
+                    <h1>My Profile</h1>
+                    <p>Manage your account information and preferences.</p>
+                </div>
+                
+                <!-- Account Information -->
+                <div class="dashboard-grid-2" style="margin-bottom:32px">
+                    <div style="background:rgba(0,200,200,0.08);border:1px solid rgba(0,200,200,0.2);border-radius:12px;padding:24px">
+                        <h3 style="margin-bottom:24px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:16px;font-size:16px;font-weight:600;color:white;margin-top:0">Account Information</h3>
+                        <div style="display:flex;flex-direction:column;gap:16px">
+                            <div>
+                                <label style="display:block; margin-bottom:8px; color:rgba(255,255,255,0.5);font-size:12px">Full Name</label>
+                                <input type="text" id="settingsName" style="width:100%; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:12px; color:white; outline:none;" readonly>
+                            </div>
+                            <div>
+                                <label style="display:block; margin-bottom:8px; color:rgba(255,255,255,0.5);font-size:12px">Email Address</label>
+                                <input type="email" id="settingsEmail" style="width:100%; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:12px; color:white; outline:none;" readonly>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="background:rgba(0,200,200,0.08);border:1px solid rgba(0,200,200,0.2);border-radius:12px;padding:24px">
+                        <h3 style="margin-bottom:24px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:16px;font-size:16px;font-weight:600;color:white;margin-top:0">Contact Details</h3>
+                        <div style="display:flex;flex-direction:column;gap:16px">
+                            <div>
+                                <label style="display:block; margin-bottom:8px; color:rgba(255,255,255,0.5);font-size:12px">Phone Number</label>
+                                <input type="text" value="+1 (555) 000-0000" style="width:100%; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:12px; color:white; outline:none;" readonly>
+                            </div>
+                            <div>
+                                <label style="display:block; margin-bottom:8px; color:rgba(255,255,255,0.5);font-size:12px">Member Since</label>
+                                <input type="text" value="January 15, 2025" style="width:100%; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:12px; color:white; outline:none;" readonly>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Notification Settings -->
+                <div style="background:rgba(0,200,200,0.08);border:1px solid rgba(0,200,200,0.2);border-radius:12px;padding:24px">
+                    <h3 style="margin-bottom:24px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:16px;font-size:16px;font-weight:600;color:white;margin-top:0">Notification Settings</h3>
+                    <div style="display:flex;flex-direction:column;gap:16px">
+                        <div style="display:flex; align-items:center; justify-content:space-between;">
+                            <div>
+                                <p style="font-weight:600; margin:0;color:white;font-size:14px">Email Notifications</p>
+                                <p style="font-size:12px; color:rgba(255,255,255,0.5); margin:4px 0 0 0">Get updates about your shipments</p>
+                            </div>
+                            <div style="width:48px; height:24px; background:#00C8C8; border-radius:12px; position:relative; cursor:pointer;">
+                                <div style="width:20px; height:20px; background:white; border-radius:50%; position:absolute; top:2px; right:2px;"></div>
+                            </div>
+                        </div>
+                        <div style="display:flex; align-items:center; justify-content:space-between;">
+                            <div>
+                                <p style="font-weight:600; margin:0;color:white;font-size:14px">SMS Updates</p>
+                                <p style="font-size:12px; color:rgba(255,255,255,0.5); margin:4px 0 0 0">Receive text alerts for important updates</p>
+                            </div>
+                            <div style="width:48px; height:24px; background:rgba(255,255,255,0.1); border-radius:12px; position:relative; cursor:pointer;">
+                                <div style="width:20px; height:20px; background:white; border-radius:50%; position:absolute; top:2px; left:2px;"></div>
+                            </div>
+                        </div>
+                        <div style="display:flex; align-items:center; justify-content:space-between;">
+                            <div>
+                                <p style="font-weight:600; margin:0;color:white;font-size:14px">Delivery Reminders</p>
+                                <p style="font-size:12px; color:rgba(255,255,255,0.5); margin:4px 0 0 0">Remind me before delivery arrival</p>
+                            </div>
+                            <div style="width:48px; height:24px; background:#00C8C8; border-radius:12px; position:relative; cursor:pointer;">
+                                <div style="width:20px; height:20px; background:white; border-radius:50%; position:absolute; top:2px; right:2px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Shipment Details Modal -->
+    <div id="shipmentDetailsModal" style="display:none;position:fixed;inset:0;background:rgba(11,31,58,0.85);backdrop-filter:blur(15px);z-index:999;align-items:center;justify-content:center">
+        <div class="login-card" style="max-width:600px;background:rgba(17,41,74,0.9);border:1px solid rgba(255,255,255,0.15)">
+            <div class="login-header" style="margin-bottom:24px">
+                <h2 id="modalShipmentId">Shipment Details</h2>
+                <p>Track your delivery progress</p>
+            </div>
+            <div style="margin-bottom:24px">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+                    <div>
+                        <p style="font-size:12px;color:rgba(255,255,255,0.5)">Recipient</p>
+                        <p id="modalRecipient" style="font-weight:600;font-size:16px;color:white"></p>
+                    </div>
+                    <div>
+                        <p style="font-size:12px;color:rgba(255,255,255,0.5)">Destination</p>
+                        <p id="modalDestination" style="font-weight:600;font-size:16px;color:white"></p>
+                    </div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px">
+                    <div>
+                        <p style="font-size:12px;color:rgba(255,255,255,0.5)">Current Status</p>
+                        <p id="modalStatus" style="font-weight:700;font-size:16px"></p>
+                    </div>
+                    <div>
+                        <p style="font-size:12px;color:rgba(255,255,255,0.5)">Estimated Delivery (ETA)</p>
+                        <p id="modalEta" style="font-weight:600;font-size:16px;color:white"></p>
+                    </div>
+                </div>
+                <div class="progress-track" style="margin-bottom:24px">
+                    <div class="progress-fill" id="modalProgressFill" style="width:0%"></div>
+                </div>
+                <div class="progress-steps" style="margin-bottom:24px">
+                    <div class="step">
+                        <div class="step-dot" id="modalStep1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                            </svg></div><span class="step-label" id="modalStepLabel1">Dispatched</span>
+                    </div>
+                    <div class="step">
+                        <div class="step-dot" id="modalStep2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="1" y="3" width="15" height="13"></rect>
+                                <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+                                <circle cx="5.5" cy="18.5" r="2.5"></circle>
+                                <circle cx="18.5" cy="18.5" r="2.5"></circle>
+                            </svg></div><span class="step-label" id="modalStepLabel2">In Transit</span>
+                    </div>
+                    <div class="step">
+                        <div class="step-dot" id="modalStep3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                                <circle cx="12" cy="10" r="3"></circle>
+                            </svg></div><span class="step-label" id="modalStepLabel3">Delivered</span>
+                    </div>
+                </div>
+            </div>
+            <div style="display:flex;gap:16px;flex-wrap:wrap">
+                <button type="button" class="btn-primary" style="flex:1;min-width:120px;padding:12px;border-radius:12px;justify-content:center" onclick="trackShipment()">Track Live</button>
+                <button type="button" class="btn-glass" style="flex:1;min-width:120px;padding:12px;border-radius:12px" onclick="closeShipmentDetailsModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toastNotification" class="toast-msg">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+        </svg>
+        <span id="toastText">Action completed</span>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="global.js"></script>
+    <script>
+        const defaultShipments = [
+            { id: "LOG-8829", recipient: "Sarah Jenkins", destination: "100 Logistics Way, San Francisco, CA", status: "In Transit", eta: "2026-05-20" },
+            { id: "LOG-1024", recipient: "Marcus Chen", destination: "74-A Times Square, New York, NY", status: "Delivered", eta: "2026-05-18" },
+            { id: "LOG-4589", recipient: "Elena Rodriguez", destination: "32 Ocean Drive, Miami, FL", status: "Pending", eta: "2026-05-24" },
+            { id: "LOG-9922", recipient: "John Doe", destination: "512 Congress Ave, Austin, TX", status: "In Transit", eta: "2026-05-22" },
+            { id: "LOG-3150", recipient: "Jane Smith", destination: "1200 Westlake Ave, Seattle, WA", status: "Pending", eta: "2026-05-25" }
+        ];
+
+        let shipments = JSON.parse(localStorage.getItem('stackly_shipments')) || defaultShipments;
+        let selectedShipmentId = null;
+
+        function initDashboard() {
+            const userEmail = localStorage.getItem('stackly_email') || 'user@stackly.com';
+            const userName = localStorage.getItem('stackly_user') || userEmail.split('@')[0];
+            
+            document.getElementById('navUsername').textContent = userName;
+            document.getElementById('settingsName').value = userName;
+            document.getElementById('settingsEmail').value = userEmail;
+            
+            updateStats();
+            renderShipments();
+            renderHistory();
+        }
+
+        function updateStats() {
+            const total = shipments.length;
+            const transit = shipments.filter(s => s.status === 'In Transit').length;
+            const delivered = shipments.filter(s => s.status === 'Delivered').length;
+            const pending = shipments.filter(s => s.status === 'Pending').length;
+
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('stat-transit').textContent = transit;
+            document.getElementById('stat-delivered').textContent = delivered;
+            document.getElementById('stat-pending').textContent = pending;
+        }
+
+        function renderShipments(filteredList = shipments.filter(s => s.status !== 'Delivered')) {
+            const tbody = document.getElementById('shipmentsTableBody');
+            tbody.innerHTML = '';
+
+            if (filteredList.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:rgba(255,255,255,0.5)">No active shipments</td></tr>';
+                return;
+            }
+
+            filteredList.forEach(shipment => {
+                const tr = document.createElement('tr');
+                let statusClass = 'pending';
+                if (shipment.status === 'In Transit') statusClass = 'transit';
+                if (shipment.status === 'Delivered') statusClass = 'delivered';
+
+                tr.innerHTML = `
+                    <td style="font-weight:700;color:var(--neon)">${shipment.id}</td>
+                    <td>${shipment.recipient}</td>
+                    <td>${shipment.destination}</td>
+                    <td><span class="status-badge ${statusClass}">${shipment.status}</span></td>
+                    <td>${new Date(shipment.eta).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</td>
+                    <td style="display:flex;gap:8px">
+                        <button class="btn-primary" style="padding:6px 12px;font-size:12px;border-radius:6px" onclick="window.location.href='404.html'">Track</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderHistory(filteredList = shipments.filter(s => s.status === 'Delivered')) {
+            const tbody = document.getElementById('historyTableBody');
+            tbody.innerHTML = '';
+
+            if (filteredList.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:24px;color:rgba(255,255,255,0.5)">No delivery history yet</td></tr>';
+                return;
+            }
+
+            filteredList.forEach(shipment => {
+                const tr = document.createElement('tr');
+
+                tr.innerHTML = `
+                    <td style="font-weight:700;color:var(--neon)">${shipment.id}</td>
+                    <td>${shipment.recipient}</td>
+                    <td>${shipment.destination}</td>
+                    <td>${new Date(shipment.eta).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</td>
+                    <td style="display:flex;gap:8px">
+                        <button class="btn-primary" style="padding:6px 12px;font-size:12px;border-radius:6px" onclick="window.location.href='404.html'">View</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function filterShipments() {
+            const query = document.getElementById('shipmentSearch').value.toLowerCase();
+            const filtered = shipments.filter(s =>
+                (s.status !== 'Delivered') &&
+                (s.id.toLowerCase().includes(query) ||
+                s.recipient.toLowerCase().includes(query) ||
+                s.destination.toLowerCase().includes(query) ||
+                s.status.toLowerCase().includes(query))
+            );
+            renderShipments(filtered);
+        }
+
+        function filterHistory() {
+            const query = document.getElementById('historySearch').value.toLowerCase();
+            const filtered = shipments.filter(s =>
+                (s.status === 'Delivered') &&
+                (s.id.toLowerCase().includes(query) ||
+                s.recipient.toLowerCase().includes(query) ||
+                s.destination.toLowerCase().includes(query))
+            );
+            renderHistory(filtered);
+        }
+
+        function viewShipmentDetails(id) {
+            const shipment = shipments.find(s => s.id === id);
+            if (!shipment) return;
+
+            selectedShipmentId = shipment.id;
+
+            document.getElementById('modalShipmentId').textContent = shipment.id;
+            document.getElementById('modalRecipient').textContent = shipment.recipient;
+            document.getElementById('modalDestination').textContent = shipment.destination;
+            document.getElementById('modalEta').textContent = new Date(shipment.eta).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+
+            const statusEl = document.getElementById('modalStatus');
+            statusEl.textContent = shipment.status;
+            statusEl.className = 'status-badge';
+
+            let statusClass = 'pending';
+            if (shipment.status === 'In Transit') statusClass = 'transit';
+            if (shipment.status === 'Delivered') statusClass = 'delivered';
+            statusEl.classList.add(statusClass);
+
+            const fill = document.getElementById('modalProgressFill');
+            const step1 = document.getElementById('modalStep1');
+            const step2 = document.getElementById('modalStep2');
+            const step3 = document.getElementById('modalStep3');
+
+            step1.className = 'step-dot';
+            step2.className = 'step-dot';
+            step3.className = 'step-dot';
+
+            document.getElementById('modalStepLabel1').className = 'step-label';
+            document.getElementById('modalStepLabel2').className = 'step-label';
+            document.getElementById('modalStepLabel3').className = 'step-label';
+
+            step1.classList.add('active');
+            document.getElementById('modalStepLabel1').classList.add('active');
+
+            if (shipment.status === 'Pending') {
+                fill.style.width = '0%';
+            } else if (shipment.status === 'In Transit') {
+                fill.style.width = '50%';
+                step2.classList.add('active');
+                document.getElementById('modalStepLabel2').classList.add('active');
+            } else if (shipment.status === 'Delivered') {
+                fill.style.width = '100%';
+                step2.classList.add('active');
+                step3.classList.add('active');
+                document.getElementById('modalStepLabel2').classList.add('active');
+                document.getElementById('modalStepLabel3').classList.add('active');
+            }
+
+            document.getElementById('shipmentDetailsModal').style.display = 'flex';
+        }
+
+        function closeShipmentDetailsModal() {
+            document.getElementById('shipmentDetailsModal').style.display = 'none';
+            selectedShipmentId = null;
+        }
+
+        function trackShipment() {
+            window.location.href = '404.html';
+        }
+
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('toastNotification');
+            const toastText = document.getElementById('toastText');
+
+            toastText.textContent = message;
+
+            if (isError) {
+                toast.style.background = 'rgba(239, 68, 68, 0.15)';
+                toast.style.borderColor = '#EF4444';
+                toast.querySelector('svg').style.stroke = '#EF4444';
+            } else {
+                toast.style.background = 'rgba(255, 255, 255, 0.15)';
+                toast.style.borderColor = 'var(--neon)';
+                toast.querySelector('svg').style.stroke = 'var(--neon)';
+            }
+
+            toast.style.display = 'flex';
+
+            setTimeout(() => {
+                toast.style.display = 'none';
+            }, 3000);
+        }
+
+        function showDashboardSection(sect) {
+            document.getElementById('dashboard-section-overview').style.display = sect === 'overview' ? 'block' : 'none';
+            document.getElementById('dashboard-section-tracking').style.display = sect === 'tracking' ? 'block' : 'none';
+            document.getElementById('dashboard-section-history').style.display = sect === 'history' ? 'block' : 'none';
+            document.getElementById('dashboard-section-profile').style.display = sect === 'profile' ? 'block' : 'none';
+            closeSidebarOnMobile();
+
+            const items = document.querySelectorAll('.sidebar-item');
+            items.forEach((item) => {
+                item.classList.remove('active');
+            });
+            
+            if (sect === 'overview') {
+                document.getElementById('side-overview').classList.add('active');
+            } else if (sect === 'tracking') {
+                document.getElementById('side-tracking').classList.add('active');
+            } else if (sect === 'history') {
+                document.getElementById('side-history').classList.add('active');
+            } else if (sect === 'profile') {
+                document.getElementById('side-profile').classList.add('active');
+            }
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+            const isOpen = sidebar.classList.toggle('open');
+            overlay.style.display = isOpen ? 'block' : 'none';
+        }
+
+        function closeSidebarOnMobile() {
+            if (window.innerWidth <= 1024) {
+                const sidebar = document.getElementById('sidebar');
+                const overlay = document.getElementById('sidebarOverlay');
+                sidebar.classList.remove('open');
+                overlay.style.display = 'none';
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('stackly_logged_in');
+            localStorage.removeItem('stackly_role');
+            window.location.replace('index.html');
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initLoader(initDashboard);
+        });
+    </script>
+</body>
+</html>
